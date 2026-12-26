@@ -16,6 +16,8 @@ struct Snake {
     int y;
     int frames;
     char dir;
+    char lastDir;
+    struct Snake* tail;
 };
 
 struct Apple {
@@ -52,16 +54,16 @@ void init(SDL_Window** window, SDL_Renderer** renderer) {
 }
 
 char queryInput(const bool* keys, struct Snake head) {
-    if (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]) {
+    if ((keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]) && head.lastDir != 's') {
         return 'w';
     }
-    if (keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT]) {
+    if ((keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT]) && head.lastDir != 'd') {
         return 'a';
     }
-    if (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]) {
+    if ((keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]) && head.lastDir != 'w') {
         return 's';
     }
-    if (keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT]) {
+    if ((keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_RIGHT]) && head.lastDir != 'a') {
         return 'd';
     }
     return head.dir;
@@ -77,6 +79,83 @@ void drawStruct(SDL_Renderer* renderer, struct Snake head, struct Apple apple) {
     SDL_RenderFillRect(renderer, &food);
 }
 
+bool died(int x, int y) {
+    if ((x >= WIDTH || x < 0) || (y >= HEIGHT || y < 0)) {
+        return true;
+    }
+    return false;
+}
+
+bool isApple(int x, int y, struct Apple apple) {
+    bool isApple = false;
+    if (x == apple.x && y == apple.y) {
+        isApple = true;
+    }
+
+    return isApple;
+}
+
+void randomApple(struct Apple* apple) {
+    apple->x = ((rand() % 13) * BLOCK_SIZE);
+    apple->y = ((rand() % 13) * BLOCK_SIZE);
+}
+
+struct Snake moveToSpot(SDL_Renderer* renderer, struct Snake* head, struct Apple* apple, bool* running) {
+    switch (head->dir) {
+        case 'w': {
+            int dX = head->x;
+            int dY = head->y - 50;
+            if (died(dX, dY)) {
+                *running = false;
+                break;
+            } else if (isApple(dX, dY, *apple)) {
+                struct Snake tail;
+                tail.x = head->x;
+                tail.y = head->y;
+                randomApple(apple);
+            }
+            head->y = dY;
+            break;
+        }
+        case 'a': {
+            int dX = head->x - 50;
+            int dY = head->y;
+            if (died(dX, dY)) {
+                *running = false;
+                break;
+            } else if (isApple(dX, dY, *apple)) {
+                randomApple(apple);
+            }
+            head->x = dX;
+            break;
+        }
+        case 's': {
+            int dX = head->x;
+            int dY = head->y + 50;
+            if (died(dX, dY)) {
+                *running = false;
+                break;
+            } else if (isApple(dX, dY, *apple)) {
+                randomApple(apple);
+            }
+            head->y = dY;
+            break;
+        }
+        case 'd': {
+            int dX = head->x + 50;
+            int dY = head->y;
+            if (died(dX, dY)) {
+                *running = false;
+                break;
+            } else if (isApple(dX, dY, *apple)) {
+                randomApple(apple);
+            }
+            head->x = dX;
+            break;
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
     srand((unsigned)time(NULL));
     SDL_Window* window;
@@ -89,6 +168,7 @@ int main(int argc, char* argv[]) {
     struct Snake head;
     head.x = 100;
     head.y = 300;
+    head.frames = 0;
     head.dir = 'd';
     struct Apple apple;
     apple.x = 400;
@@ -100,10 +180,17 @@ int main(int argc, char* argv[]) {
                 running = false;
             }
         }
+        head.lastDir = head.dir;
         head.dir = queryInput(keys, head);
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
+
+        head.frames++;
+        if (head.frames > 10 ) {
+            moveToSpot(renderer, &head, &apple, &running);
+            head.frames = 0;
+        }
 
         drawStruct(renderer, head, apple);
         debug(renderer);
